@@ -1,24 +1,40 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
-
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+import { getSessionToken } from '@/lib/session'
+import { Stack, useRouter, useSegments } from 'expo-router'
+import { useEffect, useState } from 'react'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const [isReady, setIsReady] = useState(false)
+  const router = useRouter()
+  const segments = useSegments()
+
+  useEffect(() => {
+    const checkAuth = async () => {
+      const token = await getSessionToken()
+      const currentRoute = segments[0]
+
+      const publicRoutes = ['login', '_sitemap', 'index']
+      const isPublicRoute = publicRoutes.includes(currentRoute as string) || !currentRoute
+
+      if (!token && !isPublicRoute) {
+        router.replace('/login')
+      } else if (token && currentRoute === 'login') {
+        router.replace('/dashboard')
+      }
+      
+      setIsReady(true)
+    }
+
+    checkAuth()
+  }, [segments, router])
+
+  if (!isReady) {
+    return null
+  }
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
-  );
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <Stack screenOptions={{ headerShown: false }} />
+    </GestureHandlerRootView>
+  )
 }
